@@ -34,14 +34,24 @@ class PretrainDataset(Dataset):
         self.tokenizer = tokenizer
         self.max_length = max_length
         self.samples = load_dataset('json', data_files=data_path, split='train')
+        first_sample = self.samples[0] if len(self.samples) > 0 else {}
+        self.use_input_ids = 'input_ids' in first_sample
 
     def __len__(self):
         return len(self.samples)
 
     def __getitem__(self, index):
         sample = self.samples[index]
-        tokens = self.tokenizer(str(sample['text']), add_special_tokens=False, max_length=self.max_length - 2, truncation=True).input_ids
-        tokens = [self.tokenizer.bos_token_id] + tokens + [self.tokenizer.eos_token_id]
+        if self.use_input_ids:
+            tokens = list(sample['input_ids'])[:self.max_length]
+        else:
+            tokens = self.tokenizer(
+                str(sample['text']),
+                add_special_tokens=False,
+                max_length=self.max_length - 2,
+                truncation=True
+            ).input_ids
+            tokens = [self.tokenizer.bos_token_id] + tokens + [self.tokenizer.eos_token_id]
         input_ids = tokens + [self.tokenizer.pad_token_id] * (self.max_length - len(tokens))
         input_ids = torch.tensor(input_ids, dtype=torch.long)
         labels = input_ids.clone()

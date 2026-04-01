@@ -40,6 +40,8 @@ class PretrainDataset(Dataset):
         self.tokenizer = tokenizer
         self.max_length = max_length
         self.samples = load_dataset('json', data_files=data_path, split='train')
+        #load_dataset要求指定数据格式为json，数据集为train，这段代码执行以后会生成一个dataset对象
+        #里面有所有的json对象，可以通过索引找到对应的json对象
 
     def __len__(self):
         return len(self.samples)
@@ -47,11 +49,17 @@ class PretrainDataset(Dataset):
     def __getitem__(self, index):
         sample = self.samples[index]
         tokens = self.tokenizer(str(sample['text']), add_special_tokens=False, max_length=self.max_length - 2, truncation=True).input_ids
+        #取text字段对应的内容并且转换为字符串，最大长度减2是为后续还要添加bos和eos，然后使用tokenizer进行编码，得到对应的token id列表
         tokens = [self.tokenizer.bos_token_id] + tokens + [self.tokenizer.eos_token_id]
+        #这里是手动添加bos和eos标记
         input_ids = tokens + [self.tokenizer.pad_token_id] * (self.max_length - len(tokens))
+        #将token列表填充到max_length长度，使用pad_token_id进行填充
         input_ids = torch.tensor(input_ids, dtype=torch.long)
+        #转成张量tensor
         labels = input_ids.clone()
+        #克隆一份input_ids作为labels
         labels[input_ids == self.tokenizer.pad_token_id] = -100
+        #将labels中对应于pad_token_id的位置设置为-100，这样在计算损失时这些位置就会被忽略
         return input_ids, labels
 
 
@@ -253,4 +261,21 @@ class AgentRLDataset(Dataset):
 
 
 if __name__ == "__main__":
-    pass
+    from transformers import AutoTokenizer
+    from torch.utils.data import DataLoader
+
+
+
+    model_path = r'D:/python_learning/minimind_original/model'
+    print(f"Model path: {model_path}")
+    print(f"Path exists: {os.path.exists(model_path)}")
+
+    tokenizer = AutoTokenizer.from_pretrained(r'D:/python_learning/minimind_original/model')
+    #from_pretrained('../model')会自动加载tokenizer_config.json文件，里面指定了tokenizer的类型和参数
+    dataset = PretrainDataset(r'D:/python_learning/minimind_original/dataset/pretrain_t2t_mini.jsonl', tokenizer, max_length=512)
+    print(f"Dataset size: {len(dataset)}")
+    #打印出来的总样本量
+    print(dataset[0])
+    #打印的是第一个样本的input_ids和labels，都是长度为512的张量，input_ids是文本对应的token id，labels是用于计算损失的标签，其中pad位置是-100会被忽略掉
+    first_sample_ids, first_sample_labels = dataset[0]
+    print(f"length of sample is {len(first_sample_ids)}")
